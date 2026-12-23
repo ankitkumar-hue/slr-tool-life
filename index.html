@@ -1,0 +1,522 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#14548c">
+<meta name="apple-mobile-web-app-title" content="SLR Tool Life">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<title>Production, Blade &amp; Electrode Entry</title>
+<style>
+:root{--ink:#1b2530;--mute:#5a6673;--line:#cfd6dd;--bg:#eef1f4;--card:#fff;--blue:#14548c;--soft:#e6eff7;--amber:#8a4b00;--amberbg:#fff3dc;--red:#b3261e;--green:#1d6b3a}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 Roboto,"Segoe UI",Arial,sans-serif;padding-bottom:96px}
+[hidden]{display:none!important}
+header{background:var(--blue);color:#fff;padding:14px 16px}
+header h1{font-size:20px;margin:0}
+#signIn{max-width:380px;margin:32px auto;padding:0 16px}
+#signIn .card{padding:20px}#signIn h2{margin:0 0 14px}#signIn .f{margin-bottom:14px}#signIn .save{width:100%}
+.wrap{max-width:1180px;margin:0 auto;padding:0 16px}
+header .wrap{padding:0}
+.tabs{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0}
+button{font:inherit;cursor:pointer;border-radius:8px;border:1px solid var(--line);background:#fff;color:var(--ink);min-height:44px;padding:8px 14px}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #7fb2dd;outline-offset:1px}
+button[aria-pressed=true]{background:var(--blue);border-color:var(--blue);color:#fff;font-weight:600}
+.bar{display:flex;flex-wrap:wrap;gap:16px;align-items:end;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px}
+label,.lab{display:block;font-size:14px;color:var(--mute);margin-bottom:4px}
+input,select{font:inherit;width:100%;min-height:44px;border:1px solid #9aa6b2;border-radius:8px;padding:8px 10px;background:#fff;color:var(--ink)}
+.shifts{display:flex;gap:6px}.shifts button{min-width:56px}
+h2{font-size:17px;margin:22px 0 10px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:12px;align-items:start}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px}
+.card.edited{border-color:var(--blue);box-shadow:inset 0 0 0 1px var(--blue)}
+.top{display:flex;justify-content:space-between;gap:8px;align-items:baseline;margin-bottom:8px}
+.top h3{margin:0;font-size:17px}.state{font-size:13px;color:var(--mute);text-align:right}
+.state.ok{color:var(--green)}.state.ed{color:var(--blue);font-weight:600}
+.row{display:grid;grid-template-columns:1fr 104px 44px;gap:8px;margin-bottom:8px}
+.chg{background:var(--amberbg);border-radius:8px;padding:10px;margin-bottom:8px}
+.chg .in{display:grid;grid-template-columns:1fr 44px;gap:8px}
+.chg label,.life{color:var(--amber)}.life{font-size:14px;margin-top:6px}
+.x{padding:0;font-size:20px;color:var(--mute)}
+.acts{display:flex;flex-wrap:wrap;gap:8px}
+.acts button{font-size:14px;color:var(--blue)}
+.now{margin-top:10px;padding-top:8px;border-top:1px solid var(--line);font-size:14px;color:var(--mute)}
+.now b{color:var(--ink)}
+.err{color:var(--red);font-size:14px;margin-top:8px}
+.foot{position:fixed;inset:auto 0 0 0;background:#fff;border-top:1px solid var(--line);padding:12px 16px}
+.foot .wrap{padding:0;display:flex;justify-content:space-between;align-items:center;gap:12px}
+.save{background:var(--blue);border-color:var(--blue);color:#fff;font-weight:600;padding:10px 24px;white-space:nowrap}
+button:disabled{opacity:.5;cursor:default}
+#msg{font-size:15px}#msg.bad{color:var(--red)}#msg.good{color:var(--green)}
+.scroll{overflow-x:auto;background:#fff;border:1px solid var(--line);border-radius:10px}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{padding:10px 12px;text-align:left;border-bottom:1px solid var(--line);white-space:nowrap}
+th{background:var(--soft);font-size:14px}.n{text-align:right;font-variant-numeric:tabular-nums}
+.edit{color:var(--blue);font-weight:600}
+.hint{color:var(--mute);font-size:14px}
+</style>
+</head>
+<body>
+<header><div class="wrap"><h1>Production, Blade &amp; Electrode Entry</h1></div></header>
+<form id="signIn" hidden>
+  <div class="card">
+    <h2>Sign in</h2>
+    <div class="f"><label for="name">Name</label><input id="name" maxlength="60" autocomplete="username" required></div>
+    <div class="f"><label for="pin">6-digit PIN</label><input id="pin" type="password" inputmode="numeric" maxlength="6" autocomplete="current-password" required></div>
+    <button class="save" id="go">Sign in</button>
+    <div id="sMsg" role="alert" class="err"></div>
+  </div>
+</form>
+<div id="app" hidden>
+<div class="wrap">
+  <div class="tabs">
+    <button id="tEntry" aria-pressed="true">Shift entry</button>
+    <button id="tLife" aria-pressed="false">Blade &amp; electrode life</button>
+    <button id="tHistory" aria-pressed="false">History</button>
+    <button id="tExport" aria-pressed="false">Export to Excel</button>
+  </div>
+  <section id="entry">
+    <div class="bar">
+      <div><label for="date">Date</label><input type="date" id="date"></div>
+      <div><span class="lab">Shift</span><div class="shifts" id="shifts"></div></div>
+      <div class="hint"><span id="who"></span><br><button id="signOut">Sign out</button></div>
+    </div>
+    <div id="cards"></div>
+  </section>
+  <section id="life" hidden></section>
+  <section id="history" hidden>
+    <div class="bar">
+      <div><label for="hFrom">From</label><input type="date" id="hFrom"></div>
+      <div><label for="hTo">To</label><input type="date" id="hTo"></div>
+      <div><label for="hMachine">Machine</label><select id="hMachine"><option value="">All machines</option></select></div>
+    </div>
+    <p id="hMsg" role="status" class="hint"></p>
+    <div id="hList"></div>
+  </section>
+  <section id="export" hidden>
+    <div class="bar">
+      <div><label for="from">From</label><input type="date" id="from"></div>
+      <div><label for="to">To</label><input type="date" id="to"></div>
+      <button class="save" id="download">Download Excel</button>
+    </div>
+    <p id="xmsg" role="status" class="hint">The file has two sheets: production, and blade and electrode changes with life.</p>
+  </section>
+</div>
+<div class="foot" id="foot"><div class="wrap"><div id="msg" role="status">Loading…</div><button class="save" id="save" disabled>Save</button></div></div>
+</div>
+<datalist id="models"></datalist>
+<script>
+var $ = function (id) { return document.getElementById(id); };
+var part = {}, init, data, edit = {}, cur = {}, busy = false, reqNo = 0, goTo = '', hist = [], histNo = 0, histNote = '';
+var fmt = function (n) { return Number(n).toLocaleString('en-IN'); };
+
+/* The sheets store BANDSAW ONE to FOUR and MOUNTAIN WELDING. */
+function label(m) { return m === 'MOUNTAIN WELDING' ? 'MOUNTAIN BUTT WELDING' : m.replace(/(ONE|TWO|THREE|FOUR)$/, function (w) { return { ONE: 1, TWO: 2, THREE: 3, FOUR: 4 }[w]; }); }
+
+/* ---------- connection: sends requests to Apps Script without any Google account ---------- */
+var API_URL = 'https://script.google.com/macros/s/AKfycbyiUJyjRotJaW4uW_YbFUr54GMTnXiuDh1H4EBXb8JXyuIq6F53ZNQrisT2Zg9VOLgTjg/exec';
+var token = kept('entryToken');
+function kept(k) { try { return localStorage.getItem(k) || ''; } catch (x) { return ''; } }
+function keep(k, v) { try { if (v) localStorage.setItem(k, v); else localStorage.removeItem(k); } catch (x) {} }
+function post(fn, args, ok, bad) {
+  var stop = new AbortController(), timer = setTimeout(function () { stop.abort(); }, 60000);
+  fetch(API_URL, { method: 'POST', credentials: 'omit', signal: stop.signal, body: JSON.stringify({ fn: fn, args: args, token: token }) })
+    .then(function (r) { return r.json(); })
+    .catch(function () { return { error: 'No connection to the server. Check the internet and try again.' }; })
+    .then(function (d) {
+      clearTimeout(timer);
+      if (d.signIn) { token = ''; keep('entryToken', ''); askSignIn('Please sign in again.' + (edited().length ? ' Your unsaved entries are still here.' : '')); }
+      if (d.error) bad({ message: d.error }); else ok(d.data);
+    });
+}
+function remote(ok, bad) {
+  var r = { withSuccessHandler: function (f) { return remote(f, bad); }, withFailureHandler: function (f) { return remote(ok, f); } };
+  ['getInit', 'getShift', 'getLife', 'getHistory', 'getExport', 'saveShift'].forEach(function (fn) {
+    r[fn] = function () { post(fn, [].slice.call(arguments), ok, bad); };
+  });
+  return r;
+}
+var server = remote(function () {}, function () {});
+
+function askSignIn(t) {
+  $('app').hidden = true; $('signIn').hidden = false;
+  $('sMsg').textContent = t; $('name').value = kept('entryName'); $('pin').value = '';
+  $($('name').value ? 'pin' : 'name').focus();
+}
+function showApp() {
+  $('signIn').hidden = true; $('app').hidden = false;
+  $('who').textContent = 'Signed in as ' + kept('entryName');
+}
+function signIn(e) {
+  e.preventDefault();
+  var name = $('name').value.trim(), pin = $('pin').value.trim();
+  if (!name || !/^\d{6}$/.test(pin)) { $('sMsg').textContent = 'Enter your name and 6-digit PIN.'; return; }
+  $('go').disabled = true; $('sMsg').textContent = '';
+  post('signIn', [name, pin], function (d) {
+    $('go').disabled = false; $('pin').value = '';
+    var other = init && kept('entryName') !== d.name;
+    token = d.token; keep('entryToken', token); keep('entryName', d.name);
+    if (other) { edit = {}; location.reload(); return; }
+    if (init && data) { showApp(); foot(); } else start();
+  }, function (x) { $('go').disabled = false; $('sMsg').textContent = x.message; $('pin').value = ''; $('pin').focus(); });
+}
+
+function el(tag, props, kids) {
+  var e = document.createElement(tag);
+  Object.keys(props || {}).forEach(function (k) {
+    if (k.slice(0, 5) === 'aria-') e.setAttribute(k, props[k]); else e[k] = props[k];
+  });
+  (kids || []).forEach(function (c) { e.append(c); });
+  return e;
+}
+function call(fn, args, ok, bad) {
+  var r = server.withSuccessHandler(ok).withFailureHandler(function (e) {
+    var t = (e && e.message || 'Could not reach the server. Try again.').replace(/^(Error|Exception):\s*/, '');
+    say(t, 'bad'); if (bad) bad();
+  });
+  r[fn].apply(r, args);
+}
+function say(t, cls) { $('msg').textContent = t; $('msg').className = cls || ''; }
+function pad(n) { return ('0' + n).slice(-2); }
+function iso(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
+
+/* A 6 am-2 pm, B 2-10 pm, C 10 pm-6 am. After midnight, C belongs to the previous date. */
+function nowShift() {
+  var d = new Date(), h = d.getHours();
+  if (h < 6) { d.setDate(d.getDate() - 1); return { date: iso(d), shift: 'C' }; }
+  return { date: iso(d), shift: h < 14 ? 'A' : h < 22 ? 'B' : 'C' };
+}
+function edited() { return Object.keys(edit).filter(function (m) { return edit[m].touched; }); }
+function leaveOk() { return !edited().length || confirm('You have entries that are not saved. Discard them?'); }
+
+function pick(date, shift) {
+  if (busy || !leaveOk()) { goTo = ''; paintPick(); return; }
+  cur = { date: date, shift: shift };
+  paintPick(); load();
+}
+function paintPick() {
+  $('date').value = cur.date;
+  [].forEach.call($('shifts').children, function (b) { b.setAttribute('aria-pressed', b.dataset.s === cur.shift); });
+}
+function load() {
+  var n = ++reqNo;
+  edit = {}; $('cards').textContent = ''; say('Loading…'); $('save').disabled = true;
+  call('getShift', [cur.date, cur.shift], function (d) { if (n === reqNo) show(d); });
+}
+function show(d) {
+  data = d; edit = {};
+  $('cards').textContent = '';
+  init.groups.forEach(function (g) {
+    var grid = el('div', { className: 'grid' });
+    g.machines.forEach(function (m) {
+      part[m] = g.part;
+      reset(m);
+      edit[m].card = el('div', { className: 'card' });
+      grid.append(edit[m].card); draw(m);
+    });
+    $('cards').append(el('h2', { textContent: g.title }), grid);
+  });
+  foot();
+  if (goTo) {
+    var c = edit[goTo].card; goTo = '';
+    c.scrollIntoView({ block: 'center' }); c.querySelector('input').focus({ preventScroll: true });
+    say('Correct the entry, then save.');
+  }
+}
+function reset(m) {
+  var s = data.machines[m];
+  edit[m] = { rows: s.rows.map(function (r) { return { model: r.model, qty: String(r.qty) }; }),
+              changes: s.changes.map(String), touched: false, error: '' };
+  if (!edit[m].rows.length) edit[m].rows.push({ model: '', qty: '' });
+}
+function touch(m) { edit[m].touched = true; edit[m].error = ''; live(m); foot(); }
+
+function draw(m) {
+  var e = edit[m], s = data.machines[m], c = e.card;
+  c.textContent = '';
+  e.stateEl = el('span'); e.errEl = el('div', { className: 'err' }); e.nowEl = el('div', { className: 'now' }); e.lifeEls = [];
+  c.append(el('div', { className: 'top' }, [el('h3', { textContent: label(m) }), e.stateEl]));
+  e.rows.forEach(function (r, i) {
+    var model = el('input', { value: r.model, placeholder: 'Model', maxLength: 40, 'aria-label': label(m) + ' model' });
+    model.setAttribute('list', 'models');
+    model.oninput = function () { r.model = model.value; touch(m); };
+    var qty = el('input', { value: r.qty, placeholder: 'Production', inputMode: 'numeric', 'aria-label': label(m) + ' production' });
+    qty.oninput = function () { r.qty = qty.value; touch(m); };
+    var x = el('button', { className: 'x', textContent: '×', 'aria-label': 'Remove model row from ' + label(m) });
+    x.onclick = function () {
+      if (e.rows.length > 1) e.rows.splice(i, 1); else e.rows[0] = { model: '', qty: '' };
+      draw(m); touch(m);
+    };
+    c.append(el('div', { className: 'row' }, [model, qty, x]));
+  });
+  e.changes.forEach(function (v, i) {
+    var id = 'c' + m.replace(/\W/g, '') + i;
+    var inp = el('input', { id: id, value: v, inputMode: 'numeric', placeholder: 'Pieces' });
+    inp.oninput = function () { e.changes[i] = inp.value; touch(m); };
+    var x = el('button', { className: 'x', textContent: '×', 'aria-label': 'Remove ' + part[m] + ' change from ' + label(m) });
+    x.onclick = function () { e.changes.splice(i, 1); draw(m); touch(m); };
+    var life = el('div', { className: 'life' }); e.lifeEls.push(life);
+    c.append(el('div', { className: 'chg' }, [
+      el('label', { htmlFor: id, textContent: cap(part[m]) + ' changed after how many pieces in this shift?' }),
+      el('div', { className: 'in' }, [inp, x]), life]));
+  });
+  var addM = el('button', { textContent: '+ Model' }), addC = el('button', { textContent: '+ ' + cap(part[m]) + ' change' });
+  addM.onclick = function () { e.rows.push({ model: '', qty: '' }); draw(m); };
+  addC.onclick = function () { e.changes.push(''); draw(m); touch(m); $('c' + m.replace(/\W/g, '') + (e.changes.length - 1)).focus(); };
+  c.append(el('div', { className: 'acts' }, [addM, addC]), e.nowEl, e.errEl);
+  live(m);
+}
+function cap(t) { return t[0].toUpperCase() + t.slice(1); }
+function num(t) { t = String(t).trim(); return /^\d+$/.test(t) ? Number(t) : null; }
+
+/* Updates totals and life while the user types. */
+function live(m) {
+  var e = edit[m], s = data.machines[m], total = 0;
+  e.rows.forEach(function (r) { total += num(r.qty) || 0; });
+  var order = e.changes.map(function (v, i) { return { n: num(v), i: i }; })
+    .filter(function (c) { return c.n !== null; }).sort(function (a, b) { return a.n - b.n; });
+  var count = s.before, prev = 0, partial = s.partial;
+  e.lifeEls.forEach(function (l) { l.textContent = ''; });
+  order.forEach(function (c) {
+    e.lifeEls[c.i].textContent = c.n > total ? 'More than the shift production of ' + fmt(total)
+      : 'Life of removed ' + part[m] + ': ' + fmt(count + c.n - prev) + ' pcs' + (partial ? ' (from first entry only)' : '');
+    count = 0; prev = c.n; partial = false;
+  });
+  e.nowEl.textContent = '';
+  e.nowEl.append('Shift total ', el('b', { textContent: fmt(total) }), ' · Current ' + part[m] + ' ',
+    el('b', { textContent: fmt(Math.max(0, count + total - prev)) + ' pcs' }));
+  e.stateEl.className = 'state ' + (e.touched ? 'ed' : s.stamp ? 'ok' : '');
+  e.stateEl.textContent = e.touched ? 'Not saved' : s.stamp ? 'Saved by ' + s.by.split('@')[0] : 'No entry';
+  e.card.classList.toggle('edited', e.touched);
+  e.errEl.textContent = e.error;
+}
+function foot() {
+  var n = edited().length;
+  $('save').disabled = busy || !n;
+  say(n ? n + (n === 1 ? ' machine' : ' machines') + ' not saved' : 'Enter production for any machine, then save.');
+}
+/* Returns the machine's entry, or sets e.error. */
+function collect(m) {
+  var e = edit[m], rows = [], total = 0, seen = {};
+  e.error = '';
+  e.rows.forEach(function (r) {
+    var model = r.model.trim().replace(/\s+/g, ' ').toUpperCase();
+    if (!model && !r.qty.trim()) return;
+    var q = num(r.qty);
+    if (q === null || q > init.maxQty) e.error = e.error || 'Production must be a whole number from 0 to ' + fmt(init.maxQty) + '.';
+    else if (q > 0 && !model) e.error = e.error || 'Select the model.';
+    else if (seen[model]) e.error = e.error || model + ' is entered twice. Combine it in one row.';
+    seen[model] = true; total += q || 0; rows.push({ model: model, qty: q });
+  });
+  var ch = e.changes.map(num);
+  ch.forEach(function (n, i) {
+    if (n === null) e.error = e.error || 'Enter after how many pieces the ' + part[m] + ' was changed.';
+    else if (rows.length && n > total) e.error = e.error || cap(part[m]) + ' change cannot be after more pieces than the shift production.';
+    else if (ch.indexOf(n) !== i) e.error = e.error || 'The same ' + part[m] + ' change is entered twice.';
+  });
+  if (ch.length && !rows.length) e.error = 'Enter production as well as the ' + part[m] + ' change.';
+  return { machine: m, stamp: data.machines[m].stamp, rows: rows, changes: ch };
+}
+function save() {
+  var list = edited();
+  if (busy || !list.length) return;
+  var out = list.map(collect);
+  list.forEach(live);
+  var bad = list.filter(function (m) { return edit[m].error; });
+  if (bad.length) {
+    say('Check ' + bad.map(label).join(', ') + '. Nothing saved yet.', 'bad');
+    edit[bad[0]].card.scrollIntoView({ block: 'center' }); return;
+  }
+  var del = out.filter(function (o) { return !o.rows.length && o.stamp; }).map(function (o) { return o.machine; });
+  if (del.length && !confirm('This will delete the saved entry for ' + del.map(label).join(', ') + '. Continue?')) return;
+  lock(true); say('Saving…');
+  call('saveShift', [{ date: cur.date, shift: cur.shift, machines: out }], function (d) {
+    lock(false); show(d);
+    say('Saved: ' + list.map(label).join(', '), 'good');
+  }, function () { lock(false); });
+}
+function lock(on) {
+  busy = on; $('save').disabled = on; $('cards').inert = on; $('date').disabled = on; $('tLife').disabled = on; $('tExport').disabled = on; $('tHistory').disabled = on;
+}
+function tab(name) {
+  ['entry', 'life', 'history', 'export'].forEach(function (n) {
+    $(n).hidden = n !== name; $('t' + cap(n)).setAttribute('aria-pressed', n === name);
+  });
+  $('foot').hidden = name !== 'entry';
+  if (name === 'history') loadHistory();
+  if (name !== 'life') return;
+  $('life').textContent = 'Loading…';
+  server.withSuccessHandler(showLife).withFailureHandler(function () {
+    $('life').textContent = 'Could not load this page. Open this tab again.';
+  }).getLife();
+}
+/* ---------- History: find a saved entry and open it for correction ---------- */
+function loadHistory() {
+  var n = ++histNo, from = $('hFrom').value, to = $('hTo').value;
+  $('hList').textContent = ''; $('hMsg').className = 'hint'; $('hMsg').textContent = 'Loading…';
+  server.withSuccessHandler(function (d) {
+    if (n !== histNo) return;
+    hist = d.list;
+    histNote = d.total > d.list.length ? 'Showing the latest ' + d.list.length + ' of ' + d.total + ' entries. Choose fewer days to see the rest.' : '';
+    showHistory();
+  }).withFailureHandler(function (e) {
+    if (n !== histNo) return;
+    $('hMsg').className = 'err';
+    $('hMsg').textContent = (e && e.message || 'Could not reach the server. Try again.').replace(/^(Error|Exception):\s*/, '');
+  }).getHistory(from, to);
+}
+function showHistory() {
+  var m = $('hMachine').value, list = hist.filter(function (h) { return !m || h.machine === m; });
+  $('hList').textContent = '';
+  $('hMsg').textContent = histNote || (list.length ? 'Click Edit to correct an entry. To delete one, clear its model and production with ×, then save.' : 'No entries found.');
+  if (!list.length) return;
+  $('hList').append(table(['', 'Date', 'Shift', 'Machine', 'Model and production', 'Blade / electrode changed', 'Entered by', 'Saved at'], list.map(function (h) {
+    var b = el('button', { className: 'edit', textContent: 'Edit', 'aria-label': 'Edit ' + label(h.machine) + ', ' + h.date + ', shift ' + h.shift });
+    b.onclick = function () { goTo = h.machine; pick(h.date, h.shift); tab('entry'); };
+    return [b, h.date.split('-').reverse().join('-'), h.shift, label(h.machine),
+      h.rows.map(function (r) { return (r.model ? r.model + ': ' : '') + fmt(r.qty); }).join(', '),
+      h.changes.map(function (c) { return 'After ' + fmt(c.after) + ' (life ' + fmt(c.life) + ')'; }).join(', ') || '–', h.by, h.at];
+  }), []));
+}
+
+/* ---------- Excel export: builds a real .xlsx file in the browser ---------- */
+function download() {
+  var from = $('from').value, to = $('to').value, b = $('download');
+  var note = function (t, bad) { $('xmsg').textContent = t; $('xmsg').className = bad ? 'err' : 'hint'; };
+  if (!from || !to) { note('Select both dates.', true); return; }
+  b.disabled = true; note('Preparing the file…');
+  server.withSuccessHandler(function (d) {
+    b.disabled = false;
+    if (!d.prod.length && !d.changes.length) { note('No entries between these dates.', true); return; }
+    try {
+      var url = URL.createObjectURL(xlsx([
+        { name: 'Production', head: ['DATE', 'SHIFT', 'MACHINE', 'MODEL', 'PRODUCTION', 'ENTERED BY'], width: [12, 8, 28, 18, 13, 22], rows: d.prod },
+        { name: 'Blade & electrode changes', head: ['DATE', 'SHIFT', 'MACHINE', 'CHANGED', 'AFTER PIECES IN SHIFT', 'LIFE (PIECES)', 'NOTE', 'ENTERED BY'],
+          width: [12, 8, 28, 13, 24, 15, 38, 22], rows: d.changes }]));
+      var a = el('a', { href: url, download: 'Production_and_Life_' + from + '_to_' + to + '.xlsx' });
+      document.body.append(a); a.click(); a.remove();
+      setTimeout(function () { URL.revokeObjectURL(url); }, 60000);
+      note('Downloaded ' + d.prod.length + ' production rows and ' + d.changes.length + ' changes.');
+    } catch (x) { note('Could not create the file. Try again.', true); }
+  }).withFailureHandler(function (e) {
+    b.disabled = false;
+    note((e && e.message || 'Could not reach the server. Try again.').replace(/^(Error|Exception):\s*/, ''), true);
+  }).getExport(from, to);
+}
+function xlsx(sheets) {
+  var X = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>', NS = 'http://schemas.openxmlformats.org/';
+  var esc = function (v) {
+    return String(v).replace(/[\x00-\x08\x0b\x0c\x0e-\x1f]/g, '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  };
+  var cell = function (v, c, r, head) {
+    var at = ' r="' + String.fromCharCode(65 + c) + r + '"';
+    if (!head && c === 0) return '<c' + at + ' s="2"><v>' + (Date.parse(v + 'T00:00:00Z') / 86400000 + 25569) + '</v></c>';
+    if (typeof v === 'number') return '<c' + at + ' s="3"><v>' + v + '</v></c>';
+    return '<c' + at + (head ? ' s="1"' : '') + ' t="inlineStr"><is><t>' + esc(v) + '</t></is></c>';
+  };
+  var line = function (r, n, head) { return '<row r="' + n + '">' + r.map(function (v, c) { return cell(v, c, n, head); }).join('') + '</row>'; };
+  var each = function (f) { return sheets.map(function (s, i) { return f(s, i + 1); }).join(''); };
+  var REL = NS + 'officeDocument/2006/relationships', MAIN = NS + 'spreadsheetml/2006/main', CT = 'application/vnd.openxmlformats-officedocument.spreadsheetml.';
+  var files = [
+    ['[Content_Types].xml', X + '<Types xmlns="' + NS + 'package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="' + CT + 'sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="' + CT + 'styles+xml"/>' +
+      each(function (s, i) { return '<Override PartName="/xl/worksheets/sheet' + i + '.xml" ContentType="' + CT + 'worksheet+xml"/>'; }) + '</Types>'],
+    ['_rels/.rels', X + '<Relationships xmlns="' + NS + 'package/2006/relationships"><Relationship Id="rId1" Type="' + REL + '/officeDocument" Target="xl/workbook.xml"/></Relationships>'],
+    ['xl/workbook.xml', X + '<workbook xmlns="' + MAIN + '" xmlns:r="' + REL + '"><sheets>' +
+      each(function (s, i) { return '<sheet name="' + esc(s.name) + '" sheetId="' + i + '" r:id="rId' + i + '"/>'; }) + '</sheets></workbook>'],
+    ['xl/_rels/workbook.xml.rels', X + '<Relationships xmlns="' + NS + 'package/2006/relationships">' +
+      each(function (s, i) { return '<Relationship Id="rId' + i + '" Type="' + REL + '/worksheet" Target="worksheets/sheet' + i + '.xml"/>'; }) +
+      '<Relationship Id="rId99" Type="' + REL + '/styles" Target="styles.xml"/></Relationships>'],
+    ['xl/styles.xml', X + '<styleSheet xmlns="' + MAIN + '"><numFmts count="1"><numFmt numFmtId="164" formatCode="dd\\-mm\\-yyyy"/></numFmts><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFFFFF00"/></patternFill></fill></fills><borders count="1"><border/></borders><cellStyleXfs count="1"><xf/></cellStyleXfs><cellXfs count="4"><xf/><xf fontId="1" fillId="2" applyFont="1" applyFill="1"/><xf numFmtId="164" applyNumberFormat="1"/><xf numFmtId="3" applyNumberFormat="1"/></cellXfs></styleSheet>']
+  ];
+  sheets.forEach(function (s, i) {
+    files.push(['xl/worksheets/sheet' + (i + 1) + '.xml', X + '<worksheet xmlns="' + MAIN + '"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols>' +
+      s.width.map(function (w, c) { return '<col min="' + (c + 1) + '" max="' + (c + 1) + '" width="' + w + '" customWidth="1"/>'; }).join('') + '</cols><sheetData>' +
+      line(s.head, 1, true) + s.rows.map(function (r, n) { return line(r, n + 2); }).join('') + '</sheetData><autoFilter ref="A1:' +
+      String.fromCharCode(64 + s.head.length) + (s.rows.length + 1) + '"/></worksheet>']);
+  });
+  return new Blob(zip(files), { type: CT + 'sheet' });
+}
+/* Packs the parts as an uncompressed zip, which is what an .xlsx file is. */
+function zip(files) {
+  var enc = new TextEncoder(), out = [], dir = [], at = 0, size = 0, T = [];
+  for (var n = 0; n < 256; n++) { var c = n; for (var k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ c >>> 1 : c >>> 1; T[n] = c; }
+  var rec = function (parts) {
+    var b = [];
+    parts.forEach(function (p) { for (var i = 0; i < p[1]; i++) b.push(p[0] >>> 8 * i & 255); });
+    return new Uint8Array(b);
+  };
+  files.forEach(function (f) {
+    var name = enc.encode(f[0]), body = enc.encode(f[1]), crc = -1;
+    for (var i = 0; i < body.length; i++) crc = T[(crc ^ body[i]) & 255] ^ crc >>> 8;
+    crc = ~crc;
+    var info = [[20, 2], [2048, 2], [0, 2], [0, 2], [33, 2], [crc, 4], [body.length, 4], [body.length, 4], [name.length, 2], [0, 2]];
+    var h = rec([[0x04034b50, 4]].concat(info)), d = rec([[0x02014b50, 4], [20, 2]].concat(info, [[0, 2], [0, 2], [0, 2], [0, 4], [at, 4]]));
+    out.push(h, name, body); dir.push(d, name);
+    at += h.length + name.length + body.length; size += d.length + name.length;
+  });
+  return out.concat(dir, rec([[0x06054b50, 4], [0, 4], [files.length, 2], [files.length, 2], [size, 4], [at, 4], [0, 2]]));
+}
+function table(head, rows, nums) {
+  var tr = function (tag, r) {
+    return el('tr', {}, r.map(function (v, i) { return el(tag, { className: nums.indexOf(i) >= 0 ? 'n' : '' }, [v]); }));
+  };
+  return el('div', { className: 'scroll' }, [el('table', {}, [el('thead', {}, [tr('th', head)]),
+    el('tbody', {}, rows.map(function (r) { return tr('td', r); }))])]);
+}
+function showLife(d) {
+  var p = $('life'); p.textContent = '';
+  p.append(el('h2', { textContent: 'Pieces made on the current blade or electrode' }),
+    table(['Machine', 'Pieces so far', 'Last entry', 'Note'], d.current.map(function (c) {
+      return [label(c.machine), c.last ? fmt(c.count) : '–', c.last || 'No entry', c.last && c.partial ? 'From first entry only' : ''];
+    }), [1]),
+    el('h2', { textContent: 'Latest changes' }));
+  p.append(d.changes.length ? table(['Date', 'Shift', 'Machine', 'Changed', 'After pieces', 'Life', 'Note'], d.changes.map(function (c) {
+    return [c.date, c.shift, label(c.machine), cap(c.part), fmt(c.after), fmt(c.life), c.note ? 'Partial' : ''];
+  }), [4, 5]) : el('p', { textContent: 'No changes entered yet.' }),
+    el('p', { className: 'hint', textContent: 'Partial: the blade or electrode was fitted before the first entry in this app, so its real life is higher.' }));
+}
+
+['A', 'B', 'C'].forEach(function (s) {
+  var b = el('button', { textContent: s }); b.dataset.s = s;
+  b.onclick = function () { if (s !== cur.shift) pick(cur.date, s); };
+  $('shifts').append(b);
+});
+$('date').max = iso(new Date());
+$('date').onchange = function () { if ($('date').value) pick($('date').value, cur.shift); else paintPick(); };
+$('save').onclick = save;
+$('tEntry').onclick = function () { tab('entry'); };
+$('tLife').onclick = function () { tab('life'); };
+$('tHistory').onclick = function () { tab('history'); };
+$('hFrom').onchange = $('hTo').onchange = loadHistory;
+$('hMachine').onchange = showHistory;
+$('hTo').value = iso(new Date());
+(function () { var d = new Date(); d.setDate(d.getDate() - 7); $('hFrom').value = iso(d); })();
+$('tExport').onclick = function () { tab('export'); };
+$('download').onclick = download;
+$('to').value = iso(new Date()); $('from').value = $('to').value.slice(0, 8) + '01';
+window.addEventListener('beforeunload', function (e) { if (edited().length) e.preventDefault(); });
+cur = nowShift(); paintPick();
+$('signIn').onsubmit = signIn;
+$('signOut').onclick = function () {
+  if (busy || !leaveOk()) return;
+  edit = {}; keep('entryToken', ''); location.reload();
+};
+function start() {
+if (!token) { askSignIn(''); return; }
+showApp();
+if (init) { load(); return; }
+call('getInit', [], function (d) {
+  init = d;
+  d.groups.forEach(function (g) { g.machines.forEach(function (m) { $('hMachine').append(el('option', { value: m, textContent: label(m) })); }); });
+  d.models.forEach(function (m) { $('models').append(el('option', { value: m })); });
+  load();
+});
+}
+start();
+</script>
+</body>
+</html>
