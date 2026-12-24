@@ -46,6 +46,7 @@ h2{font-size:17px;margin:22px 0 10px}
 .acts button{font-size:14px;color:var(--blue)}
 .now{margin-top:10px;padding-top:8px;border-top:1px solid var(--line);font-size:14px;color:var(--mute)}
 .now b{color:var(--ink)}
+.now .run{background:var(--soft);color:var(--blue);border-radius:8px;padding:8px 10px;margin-bottom:6px;font-size:15px}.now .run b{font-size:20px;color:var(--blue)}
 .err{color:var(--red);font-size:14px;margin-top:8px}
 .foot{position:fixed;inset:auto 0 0 0;background:#fff;border-top:1px solid var(--line);padding:12px 16px}
 .foot .wrap{padding:0;display:flex;justify-content:space-between;align-items:center;gap:12px}
@@ -287,8 +288,8 @@ function live(m) {
     count = 0; prev = c.n; partial = false;
   });
   e.nowEl.textContent = '';
-  e.nowEl.append('Shift total ', el('b', { textContent: fmt(total) }), ' · Current ' + part[m] + ' ',
-    el('b', { textContent: fmt(Math.max(0, count + total - prev)) + ' pcs' }));
+  e.nowEl.append(el('div', { className: 'run' }, ['Current ' + part[m] + ' running at ', el('b', { textContent: fmt(Math.max(0, count + total - prev)) + ' pcs' }), partial ? ' (from first entry)' : '']),
+    'Shift total ', el('b', { textContent: fmt(total) }));
   e.stateEl.className = 'state ' + (e.touched ? 'ed' : s.stamp ? 'ok' : '');
   e.stateEl.textContent = e.touched ? 'Not saved' : s.stamp ? 'Saved by ' + s.by.split('@')[0] : 'No entry';
   e.card.classList.toggle('edited', e.touched);
@@ -469,7 +470,7 @@ function table(head, rows, nums) {
 }
 function showLife(d) {
   var p = $('life'); p.textContent = '';
-  p.append(el('h2', { textContent: 'Pieces made on the current blade or electrode' }),
+  p.append(el('h2', { textContent: 'Running life: pieces made on the current blade or electrode' }),
     table(['Machine', 'Pieces so far', 'Last entry', 'Note'], d.current.map(function (c) {
       return [label(c.machine), c.last ? fmt(c.count) : '–', c.last || 'No entry', c.last && c.partial ? 'From first entry only' : ''];
     }), [1]),
