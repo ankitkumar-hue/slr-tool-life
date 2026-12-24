@@ -289,7 +289,7 @@ function live(m) {
   });
   e.nowEl.textContent = '';
   e.nowEl.append(el('div', { className: 'run' }, ['Current ' + part[m] + ' running at ', el('b', { textContent: fmt(Math.max(0, count + total - prev)) + ' pcs' }), partial ? ' (from first entry)' : '']),
-    'Shift total ', el('b', { textContent: fmt(total) }));
+    'Shift total ', el('b', { textContent: fmt(total) }), ' · Average ' + part[m] + ' life ', el('b', { textContent: s.n ? fmt(s.avg) + ' pcs' : '–' }), s.n ? ' (' + s.n + (s.n === 1 ? ' change)' : ' changes)') : '');
   e.stateEl.className = 'state ' + (e.touched ? 'ed' : s.stamp ? 'ok' : '');
   e.stateEl.textContent = e.touched ? 'Not saved' : s.stamp ? 'Saved by ' + s.by.split('@')[0] : 'No entry';
   e.card.classList.toggle('edited', e.touched);
@@ -471,14 +471,14 @@ function table(head, rows, nums) {
 function showLife(d) {
   var p = $('life'); p.textContent = '';
   p.append(el('h2', { textContent: 'Running life: pieces made on the current blade or electrode' }),
-    table(['Machine', 'Pieces so far', 'Last entry', 'Note'], d.current.map(function (c) {
-      return [label(c.machine), c.last ? fmt(c.count) : '–', c.last || 'No entry', c.last && c.partial ? 'From first entry only' : ''];
-    }), [1]),
+    table(['Machine', 'Running life', 'Average life', 'Changes in average', 'Last entry', 'Note'], d.current.map(function (c) {
+      return [label(c.machine), c.last ? fmt(c.count) : '–', c.n ? fmt(c.avg) : '–', c.n || '–', c.last || 'No entry', c.last && c.partial ? 'From first entry only' : ''];
+    }), [1, 2, 3]),
     el('h2', { textContent: 'Latest changes' }));
   p.append(d.changes.length ? table(['Date', 'Shift', 'Machine', 'Changed', 'After pieces', 'Life', 'Note'], d.changes.map(function (c) {
     return [c.date, c.shift, label(c.machine), cap(c.part), fmt(c.after), fmt(c.life), c.note ? 'Partial' : ''];
   }), [4, 5]) : el('p', { textContent: 'No changes entered yet.' }),
-    el('p', { className: 'hint', textContent: 'Partial: the blade or electrode was fitted before the first entry in this app, so its real life is higher.' }));
+    el('p', { className: 'hint', textContent: 'Partial: the blade or electrode was fitted before the first entry in this app, so its real life is higher. Partial lives are not counted in the average.' }));
 }
 
 ['A', 'B', 'C'].forEach(function (s) {
