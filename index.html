@@ -59,6 +59,21 @@ th,td{padding:10px 12px;text-align:left;border-bottom:1px solid var(--line);whit
 th{background:var(--soft);font-size:14px}.n{text-align:right;font-variant-numeric:tabular-nums}
 .edit{color:var(--blue);font-weight:600}
 .hint{color:var(--mute);font-size:14px}
+.alarm{background:#fdeceb;color:var(--red);font-weight:600;border-radius:8px;padding:12px 14px;margin:0 0 14px}
+.mgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:12px}.mc{padding:0;overflow:hidden;text-align:left;border-radius:10px}
+.mh{display:flex;justify-content:space-between;background:var(--blue);color:#fff;font-weight:600;padding:10px 14px}.low>.mh{background:var(--red)}
+.mb,#life .tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding:12px 14px;font-size:13px;color:var(--mute)}.mb b,.tl b{display:block;font-size:20px;color:var(--ink);font-variant-numeric:tabular-nums}
+.low .mb span:nth-child(2) b,.lowt{color:var(--red)}
+.one{background:#fff;border:1px solid var(--line);border-radius:10px;overflow:hidden;max-width:760px;margin-top:12px}.one .in{padding:14px}.one h3{font-size:15px;margin:18px 0 8px}
+#life .tiles{padding:0}.tl{background:var(--bg);border-radius:8px;padding:10px}.tl.low,.tl.low b{background:#fdeceb;color:var(--red)}
+.path{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:14px;font-size:14px}.path button{color:var(--blue);padding:6px 12px;font-size:14px}.path button:after{content:' ›'}
+.plot{position:relative;display:flex;gap:4px;height:170px;margin:26px 0 30px;border-bottom:1px solid #9aa6b2}.norm{position:absolute;left:0;right:0;border-top:2px dashed var(--ink);z-index:1;pointer-events:none}
+.col{flex:1 1 0;min-width:0;min-height:0;height:100%;padding:0;border:0;border-radius:0;background:none;display:flex;align-items:flex-end;justify-content:center;position:relative}
+.col i{display:block;position:relative;width:78%;max-width:34px;background:#257de0;border-radius:4px 4px 0 0}.col.low i{background:#dc3c3d}.dim i{opacity:.35}
+.col b{font-style:normal;position:absolute;bottom:100%;left:50%;transform:translateX(-50%);font-size:12px;font-weight:600;color:var(--ink);background:#fffc;padding:0 1px;z-index:2}.col small{position:absolute;top:100%;margin-top:5px;font-size:12px;color:var(--mute);white-space:nowrap}
+.lg{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:13px;color:var(--mute)}.lg i{display:inline-block;width:11px;height:11px;border-radius:3px;background:#257de0;margin-right:6px}.lg i.r{background:#dc3c3d}.lg u{display:inline-block;width:18px;border-top:2px dashed var(--ink);margin-right:6px;vertical-align:4px}
+.one th,.one td{padding:9px 8px}.one td{font-size:14px}
+.drop{background:#fdeceb;color:var(--red);font-weight:600;font-size:14px;border:0;border-radius:8px;width:100%;text-align:left;margin-bottom:8px}
 </style>
 </head>
 <body>
@@ -241,6 +256,11 @@ function draw(m) {
   c.textContent = '';
   e.stateEl = el('span'); e.errEl = el('div', { className: 'err' }); e.nowEl = el('div', { className: 'now' }); e.lifeEls = [];
   c.append(el('div', { className: 'top' }, [el('h3', { textContent: label(m) }), e.stateEl]));
+  if (s.drop) {
+    var warn = el('button', { className: 'drop', textContent: '⚠ ' + cap(part[m]) + ' life down ' + s.drop + '%. See chart ›' });
+    warn.onclick = function () { if (busy) return; lifeKeep = true; at = { m: m, week: '', day: '' }; tab('life'); scrollTo(0, 0); };
+    c.append(warn);
+  }
   e.rows.forEach(function (r, i) {
     var model = el('input', { value: r.model, placeholder: 'Model', maxLength: 40, 'aria-label': label(m) + ' model' });
     model.setAttribute('list', 'models');
@@ -350,6 +370,8 @@ function tab(name) {
   $('foot').hidden = name !== 'entry';
   if (name === 'history') loadHistory();
   if (name !== 'life') return;
+  if (!lifeKeep) at = { m: '', week: '', day: '' };
+  lifeKeep = false;
   $('life').textContent = 'Loading…';
   server.withSuccessHandler(showLife).withFailureHandler(function () {
     $('life').textContent = 'Could not load this page. Open this tab again.';
@@ -468,17 +490,84 @@ function table(head, rows, nums) {
   return el('div', { className: 'scroll' }, [el('table', {}, [el('thead', {}, [tr('th', head)]),
     el('tbody', {}, rows.map(function (r) { return tr('td', r); }))])]);
 }
-function showLife(d) {
-  var p = $('life'); p.textContent = '';
-  p.append(el('h2', { textContent: 'Running life: pieces made on the current blade or electrode' }),
-    table(['Machine', 'Running life', 'Average life', 'Changes in average', 'Last entry', 'Note'], d.current.map(function (c) {
-      return [label(c.machine), c.last ? fmt(c.count) : '–', c.n ? fmt(c.avg) : '–', c.n || '–', c.last || 'No entry', c.last && c.partial ? 'From first entry only' : ''];
-    }), [1, 2, 3]),
+/* ---------- Life page: all machines, then one machine by week, day and change ---------- */
+var lifeKeep = false, lifeData = null, at = { m: '', week: '', day: '' };
+function addDays(d, n) { var x = new Date(d + 'T00:00:00Z'); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); }
+function monday(d) { return addDays(d, -((new Date(d + 'T00:00:00Z').getUTCDay() + 6) % 7)); }
+function short(d) { return +d.slice(8) + ' ' + ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][d.slice(5, 7) - 1]; }
+function avgOf(a) { a = a.filter(function (c) { return !c.partial; }); return a.length ? Math.round(a.reduce(function (s, c) { return s + c.life; }, 0) / a.length) : 0; }
+function isLow(v, normal) { return normal && v && 100 - 100 * v / normal >= lifeData.limit; }
+function openLife(m, week, day) { at = { m: m, week: week || '', day: day || '' }; paintLife(); }
+function showLife(d) { lifeData = d; paintLife(); }
+function paintLife() {
+  var p = $('life'), d = lifeData; p.textContent = '';
+  if (at.m) { onePage(p, d.current.filter(function (c) { return c.machine === at.m; })[0]); return; }
+  var low = d.current.filter(function (c) { return c.drop >= d.limit; }).sort(function (a, b) { return b.drop - a.drop; });
+  var rest = d.current.filter(function (c) { return c.drop < d.limit; });
+  if (low.length) p.append(el('div', { className: 'alarm', textContent: '⚠ Life has dropped on ' + low.length + (low.length === 1 ? ' machine' : ' machines') + '. Tap it to see when it started.' }));
+  p.append(el('div', { className: 'mgrid' }, low.concat(rest).map(function (c) {
+    var bad = c.drop >= d.limit, b = el('button', { className: 'mc' + (bad ? ' low' : '') }, [
+      el('span', { className: 'mh' }, [el('span', { textContent: label(c.machine) }), el('span', { textContent: bad ? '▼ ' + c.drop + '%' : '›' })]),
+      el('span', { className: 'mb' }, [
+        el('span', {}, ['Running now', el('b', { textContent: c.last ? fmt(c.count) : '–' })]),
+        el('span', {}, ['Last 7 days', el('b', { textContent: c.n7 ? fmt(c.last7) : '–' })]),
+        el('span', {}, ['Normal', el('b', { textContent: c.normal ? fmt(c.normal) : '–' })])])]);
+    b.onclick = function () { openLife(c.machine); scrollTo(0, 0); }; return b;
+  })));
+  p.append(el('p', { className: 'hint', textContent: 'Tap a machine for its weekly chart. Normal is the average of its first ' + d.normalFrom + ' complete lives and appears after ' + d.normalMin + ' complete changes. A machine turns red when its last 7 days are ' + d.limit + '% or more below normal.' }),
     el('h2', { textContent: 'Latest changes' }));
   p.append(d.changes.length ? table(['Date', 'Shift', 'Machine', 'Changed', 'After pieces', 'Life', 'Note'], d.changes.map(function (c) {
     return [c.date, c.shift, label(c.machine), cap(c.part), fmt(c.after), fmt(c.life), c.note ? 'Partial' : ''];
   }), [4, 5]) : el('p', { textContent: 'No changes entered yet.' }),
-    el('p', { className: 'hint', textContent: 'Partial: the blade or electrode was fitted before the first entry in this app, so its real life is higher. Partial lives are not counted in the average.' }));
+    el('p', { className: 'hint', textContent: 'Partial: the blade or electrode was fitted before the first entry in this app, so its real life is higher. Partial lives are not counted in any average.' }));
+}
+function onePage(p, c) {
+  var d = lifeData, bad = c.drop >= d.limit, name = c.part, mine = d.lives.filter(function (x) { return x.machine === c.machine; });
+  var back = el('button', { textContent: '← All machines' }); back.onclick = function () { openLife(''); };
+  var tile = function (t, v, low) { return el('div', { className: 'tl' + (low ? ' low' : '') }, [t, el('b', { textContent: v })]); };
+  var box = el('div', { className: 'in' }), card = el('div', { className: 'one' + (bad ? ' low' : '') }, [el('div', { className: 'mh' }, [el('span', { textContent: label(c.machine) }), el('span', { textContent: cap(name) })]), box]);
+  if (bad) box.append(el('div', { className: 'alarm', textContent: '⚠ ' + cap(name) + ' life is down ' + c.drop + '%. Check this machine.' }));
+  box.append(el('div', { className: 'tiles' }, [tile('Normal life', c.normal ? fmt(c.normal) : '–'), tile('Last 7 days', c.n7 ? fmt(c.last7) : '–', bad), tile('Running now', c.last ? fmt(c.count) : '–')]));
+  if (!c.normal) box.append(el('p', { className: 'hint', textContent: 'Normal life will appear after ' + c.wait + ' more complete ' + (c.wait === 1 ? 'change' : 'changes') + '.' }));
+  /* Path: weeks, one week, one day */
+  var path = el('div', { className: 'path' }), step = function (t, go) { var b = el(go ? 'button' : 'b', { textContent: t }); if (go) b.onclick = go; path.append(b); };
+  if (at.week) step('All weeks', function () { openLife(c.machine); });
+  if (at.week) step('Week of ' + short(at.week), at.day && function () { openLife(c.machine, at.week); });
+  if (at.day) step(short(at.day));
+  box.append(path);
+  var days = [], i, k;
+  if (at.week) for (i = 0; i < 7; i++) { k = addDays(at.week, i); days.push({ key: k, a: k, b: k, label: short(k) }); }
+  else for (i = d.weeks - 1; i >= 0; i--) { k = addDays(monday(d.today), -7 * i); days.push({ key: k, a: k, b: addDays(k, 6), label: short(k) }); }
+  if (!at.week) while (days.length > 6 && !mine.some(function (x) { return x.date <= days[0].b; })) days.shift();
+  var inside = function (r) { return mine.filter(function (x) { return x.date >= r.a && x.date <= r.b; }); };
+  box.append(el('h3', { textContent: at.week ? 'Average life each day. Tap a day' : 'Average life each week. Tap a week' }),
+    bars(days.map(function (r) {
+      var l = inside(r), v = avgOf(l);
+      return { label: r.label, v: v, low: isLow(v, c.normal), on: at.day === r.key, n: l.length, tap: l.length && function () { if (at.week) openLife(c.machine, at.week, r.key); else openLife(c.machine, r.key); } };
+    }), c.normal));
+  box.append(el('div', { className: 'lg' }, [c.normal && el('span', {}, [el('u'), 'Normal ' + fmt(c.normal)]), el('span', {}, [el('i'), 'OK']), el('span', {}, [el('i', { className: 'r' }), d.limit + '% or more below normal'])].filter(Boolean)));
+  var last = days[days.length - 1], list = at.day ? inside({ a: at.day, b: at.day }) : inside({ a: days[0].a, b: last.b });
+  list = list.slice().sort(function (a, b) { return a.date + a.shift + ('00000' + a.after).slice(-6) < b.date + b.shift + ('00000' + b.after).slice(-6) ? 1 : -1; });
+  box.append(el('h3', { textContent: (at.day ? 'Changes on ' + short(at.day) : at.week ? 'Changes in this week' : 'All changes') + ' (' + list.length + ')' }));
+  if (!list.length) box.append(el('p', { className: 'hint', textContent: 'No ' + name + ' changes here.' }));
+  else box.append(table(['Date', 'Shift', 'Life', 'Changed after', 'Entered by'], list.slice(0, 60).map(function (x) {
+    var life = el('b', { textContent: fmt(x.life) + (x.partial ? ' (partial)' : ''), className: !x.partial && isLow(x.life, c.normal) ? 'lowt' : '' });
+    return [short(x.date), x.shift, life, fmt(x.after), x.by];
+  }), [2, 3]));
+  p.append(back, card);
+}
+function bars(items, normal) {
+  var max = Math.max.apply(null, items.map(function (x) { return x.v; }).concat(normal || 0, 1)), sel = items.some(function (x) { return x.on; }), every = items.length > 7 ? 2 : 1;
+  var plot = el('div', { className: 'plot' });
+  if (normal) plot.append(el('div', { className: 'norm', style: 'bottom:' + 100 * normal / max + '%' }));
+  items.forEach(function (x, i) {
+    var b = el(x.tap ? 'button' : 'div', { className: 'col' + (x.low ? ' low' : '') + (sel && !x.on ? ' dim' : ''), 'aria-label': x.label + ': ' + (x.v ? 'average life ' + fmt(x.v) : 'no complete life') + ', ' + x.n + ' changes' });
+    b.append(el('i', { style: 'height:' + 100 * x.v / max + '%' }, x.v ? [el('b', { textContent: fmt(x.v) })] : x.n ? [el('b', { textContent: 'partial' })] : []),
+      el('small', { textContent: (items.length - 1 - i) % every ? '' : x.label }));
+    if (x.tap) b.onclick = x.tap;
+    plot.append(b);
+  });
+  return plot;
 }
 
 ['A', 'B', 'C'].forEach(function (s) {
